@@ -49,4 +49,54 @@ class ClientTest extends TestCase
         $client = new Client($factory, $this->createMock(LoggerInterface::class), $deployment);
         $this->assertNull($client->fetch([]));
     }
+
+    public function testFetchDisablesExpectContinueHeader()
+    {
+        $curl = $this->createMock(Curl::class);
+        $headers = [];
+        $curl->method('addHeader')->willReturnCallback(function ($name, $value) use (&$headers) {
+            $headers[$name] = $value;
+        });
+        $curl->method('getStatus')->willReturn(200);
+        $curl->method('getBody')->willReturn('{"is_update":false,"modules":{}}');
+        $client = $this->createClient($curl);
+
+        $this->assertSame(['is_update' => false, 'modules' => []], $client->fetch(['modules' => []]));
+        $this->assertSame(['Expect' => ''], $headers);
+    }
+
+    public function testSendEventDisablesExpectContinueHeader()
+    {
+        $curl = $this->createMock(Curl::class);
+        $headers = [];
+        $curl->method('addHeader')->willReturnCallback(function ($name, $value) use (&$headers) {
+            $headers[$name] = $value;
+        });
+        $curl->method('getStatus')->willReturn(200);
+        $client = $this->createClient($curl);
+
+        $this->assertTrue($client->sendEvent(['event' => 'click']));
+        $this->assertSame(['Expect' => '', 'Content-Type' => 'application/json'], $headers);
+    }
+
+    public function testFetchLogsInterimStatusAsFailure()
+    {
+        $curl = $this->createMock(Curl::class);
+        $curl->method('getStatus')->willReturn(100);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with('Mageplaza extension check failed: HTTP 100');
+        $client = $this->createClient($curl, $logger);
+
+        $this->assertNull($client->fetch(['modules' => []]));
+    }
+
+    private function createClient($curl, $logger = null)
+    {
+        $factory = $this->createMock(CurlFactory::class);
+        $factory->method('create')->willReturn($curl);
+        $deployment = $this->createMock(DeploymentConfig::class);
+        $deployment->method('get')->willReturn(GetUpdate::CHECK_VERSION_URL);
+
+        return new Client($factory, $logger ?: $this->createMock(LoggerInterface::class), $deployment);
+    }
 }

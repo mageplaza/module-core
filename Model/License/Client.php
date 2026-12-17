@@ -57,6 +57,7 @@ class Client
             $url = 'https://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '')
                 . '/mageplaza/product/event/';
             $curl = $this->curlFactory->create();
+            $this->disableExpectContinue($curl);
             $curl->setTimeout(2);
             $curl->setOption(CURLOPT_CONNECTTIMEOUT, 2);
             $curl->addHeader('Content-Type', 'application/json');
@@ -77,6 +78,7 @@ class Client
     {
         try {
             $curl = $this->curlFactory->create();
+            $this->disableExpectContinue($curl);
             $curl->setTimeout(10);
             $curl->setOption(CURLOPT_CONNECTTIMEOUT, 5);
             $endpoint = $this->deploymentConfig->get('mageplaza_core/check_version_url', GetUpdate::CHECK_VERSION_URL);
@@ -99,5 +101,14 @@ class Client
             $this->logger->warning('Mageplaza extension check failed: connection_error');
         }
         return null;
+    }
+
+    /**
+     * @param \Magento\Framework\HTTP\Client\Curl $curl
+     * @return void
+     */
+    private function disableExpectContinue($curl)
+    {
+        $curl->addHeader('Expect', '');
     }
 }
